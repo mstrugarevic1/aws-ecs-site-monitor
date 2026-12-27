@@ -1,3 +1,5 @@
+"""Tests for HttpChecker: responses, timeouts, DNS errors and blocked targets."""
+
 import asyncio
 import socket
 from collections.abc import AsyncIterator
@@ -5,7 +7,7 @@ from collections.abc import AsyncIterator
 import httpx
 import pytest
 
-from app.services.http_checker import HttpChecker
+from app.worker import HttpChecker
 
 
 def resolve_to(monkeypatch: pytest.MonkeyPatch, *addresses: str) -> None:
@@ -131,7 +133,7 @@ async def test_http_checker_rejects_integer_loopback_address(monkeypatch: pytest
 
 
 async def test_http_checker_private_target_rule(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("app.domain.validation.settings.allow_private_targets", True)
+    monkeypatch.setattr("app.models.settings.allow_private_targets", True)
     checker = HttpChecker(httpx.MockTransport(ok_handler))
 
     resolve_to(monkeypatch, "10.0.0.1")

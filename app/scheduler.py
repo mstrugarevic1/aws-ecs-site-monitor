@@ -1,10 +1,17 @@
+"""Scheduler: puts one check job in the queue for each enabled monitor, then exits.
+
+Run with `python -m app.scheduler`. On AWS, EventBridge starts it every five minutes.
+"""
+
+import asyncio
 import logging
 from uuid import uuid4
 
-from app.domain.models import CheckJob
-from app.repositories.interfaces import MonitorRepository
-from app.services.http_checker import safe_host
-from app.services.queue import QueueClient
+from app.backends import MonitorRepository, QueueClient
+from app.config import configure_logging
+from app.models import CheckJob
+from app.runtime import queue, repository
+from app.worker import safe_host
 
 
 class SchedulerService:
@@ -32,3 +39,12 @@ class SchedulerService:
             )
         self.logger.info("scheduler completed", extra={"component": "scheduler", "status": "ok", "count": count})
         return count
+
+
+async def run() -> int:
+    configure_logging()
+    return await SchedulerService(repository, queue).enqueue_enabled_monitors()
+
+
+if __name__ == "__main__":
+    asyncio.run(run())

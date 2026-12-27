@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Creates the one-time AWS and GitHub setup that the deploy workflow needs.
+# Run it by hand once before the first deployment; see --help.
+
 set -euo pipefail
 
 usage() {

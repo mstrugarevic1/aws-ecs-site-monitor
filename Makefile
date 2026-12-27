@@ -1,3 +1,5 @@
+# Shortcuts for local setup, checks, running each role, Docker and Terraform.
+
 PYTHON ?= python3
 VENV := .venv
 BIN := $(VENV)/bin
@@ -19,13 +21,13 @@ test:
 	$(BIN)/python -m pytest
 
 run-api:
-	$(BIN)/python -m uvicorn app.api.main:app
+	$(BIN)/python -m uvicorn app.api:app
 
 run-scheduler:
-	$(BIN)/python -m app.scheduler.main
+	$(BIN)/python -m app.scheduler
 
 run-worker:
-	$(BIN)/python -m app.worker.main
+	$(BIN)/python -m app.worker
 
 docker-build:
 	docker build -t aws-ecs-site-monitor:local .

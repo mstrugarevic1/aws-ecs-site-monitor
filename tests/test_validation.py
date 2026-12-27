@@ -1,7 +1,9 @@
+"""Tests for monitor input validation and the target URL safety rules."""
+
 import pytest
 
-from app.api.schemas import MonitorCreate
-from app.domain.validation import validate_target_url
+from app.api import MonitorCreate
+from app.models import validate_target_url
 
 
 def test_monitor_input_validation_accepts_valid_payload() -> None:
@@ -62,6 +64,6 @@ def test_url_safety_rejects_unsafe_targets(url: str) -> None:
 
 
 def test_url_safety_allows_private_ip_when_explicitly_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("app.domain.validation.settings.allow_private_targets", True)
+    monkeypatch.setattr("app.models.settings.allow_private_targets", True)
 
     assert validate_target_url("http://10.0.0.1/health") == "http://10.0.0.1/health"

@@ -1,3 +1,5 @@
+"""Tests for scripts/bootstrap-deployment.sh, using fake aws and gh commands."""
+
 import subprocess
 from pathlib import Path
 

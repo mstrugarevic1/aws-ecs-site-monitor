@@ -1,14 +1,13 @@
+"""Tests for SchedulerService, WorkerService and the in-memory queue."""
+
 import logging
 
 import pytest
 
-from app.domain.models import CheckJob, Monitor, MonitorStatus
-from app.repositories.memory import InMemoryMonitorRepository
-from app.services.http_checker import HttpCheckOutcome
-from app.services.notifier import LocalLoggingNotifier
-from app.services.queue import InMemoryQueueClient
-from app.services.scheduler import SchedulerService
-from app.services.worker import WorkerService
+from app.backends import InMemoryMonitorRepository, InMemoryQueueClient, LocalLoggingNotifier
+from app.models import CheckJob, Monitor, MonitorStatus
+from app.scheduler import SchedulerService
+from app.worker import HttpCheckOutcome, WorkerService
 
 
 class StaticChecker:

@@ -1,3 +1,5 @@
+"""Tests for the worker loop: errors, idle sleep and shutdown."""
+
 import asyncio
 import logging
 import os
@@ -5,8 +7,8 @@ import signal
 
 import pytest
 
-from app.services.queue import InMemoryQueueClient
-from app.worker import main
+from app import worker as main
+from app.backends import InMemoryQueueClient
 
 real_sleep = asyncio.sleep
 

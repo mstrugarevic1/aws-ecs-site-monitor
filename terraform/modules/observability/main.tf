@@ -1,3 +1,5 @@
+# CloudWatch alarms and dashboard for ECS, the load balancer and SQS.
+
 locals {
   ecs_services = {
     api    = var.api_service_name

@@ -1,3 +1,5 @@
+# AWS provider region and default tags for the dev environment.
+
 provider "aws" {
   region = var.aws_region
 

@@ -1,3 +1,5 @@
+# VPC, subnet and security group IDs, used by the ECS module.
+
 output "vpc_id" {
   value = aws_vpc.this.id
 }

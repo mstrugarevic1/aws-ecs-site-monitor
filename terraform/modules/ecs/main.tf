@@ -1,3 +1,6 @@
+# ECS cluster, load balancer, IAM roles and logs for the API, worker and scheduler.
+# The API and worker are services; EventBridge starts the scheduler as a task.
+
 locals {
   container_port = 8000
 }
@@ -188,7 +191,7 @@ resource "aws_ecs_task_definition" "api" {
     name      = "api"
     image     = var.image_uri
     essential = true
-    command   = ["python", "-m", "app.api.main"]
+    command   = ["python", "-m", "app.api"]
     portMappings = [{
       containerPort = local.container_port
       protocol      = "tcp"
@@ -225,7 +228,7 @@ resource "aws_ecs_task_definition" "worker" {
     name      = "worker"
     image     = var.image_uri
     essential = true
-    command   = ["python", "-m", "app.worker.main"]
+    command   = ["python", "-m", "app.worker"]
     environment = [
       { name = "QUEUE_URL", value = var.queue_url },
       { name = "MONITORS_TABLE", value = var.monitors_table_name },
@@ -258,7 +261,7 @@ resource "aws_ecs_task_definition" "scheduler" {
     name      = "scheduler"
     image     = var.image_uri
     essential = true
-    command   = ["python", "-m", "app.scheduler.main"]
+    command   = ["python", "-m", "app.scheduler"]
     environment = [
       { name = "QUEUE_URL", value = var.queue_url },
       { name = "MONITORS_TABLE", value = var.monitors_table_name },

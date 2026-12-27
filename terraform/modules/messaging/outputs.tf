@@ -1,3 +1,5 @@
+# Queue and topic values, used by the ECS and observability modules.
+
 output "queue_url" {
   value = aws_sqs_queue.checks.url
 }

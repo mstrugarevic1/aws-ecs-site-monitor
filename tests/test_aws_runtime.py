@@ -1,3 +1,5 @@
+"""Tests for the DynamoDB, SQS and SNS backends, using a fake boto3."""
+
 import importlib
 import json
 import logging
@@ -6,8 +8,8 @@ import types
 from datetime import UTC, datetime
 from typing import Any, cast
 
-from app.common.config import Settings
-from app.domain.models import CheckJob, CheckResult, Monitor, MonitorStatus
+from app.config import Settings
+from app.models import CheckJob, CheckResult, Monitor, MonitorStatus
 
 
 class FakeAWSClient:
@@ -53,8 +55,7 @@ def import_aws_runtime(fake_client: FakeAWSClient):
     sys.modules["boto3"] = boto3
     sys.modules["boto3.dynamodb"] = dynamodb
     sys.modules["boto3.dynamodb.conditions"] = conditions
-    sys.modules.pop("app.aws.runtime", None)
-    return importlib.import_module("app.aws.runtime")
+    return importlib.import_module("app.backends")
 
 
 def test_settings_enable_aws_runtime_only_when_all_values_exist() -> None:

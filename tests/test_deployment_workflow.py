@@ -1,3 +1,5 @@
+"""Checks that the deploy workflow keeps its guards and verification steps."""
+
 from pathlib import Path
 
 WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "deploy.yml"

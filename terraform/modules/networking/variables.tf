@@ -1,3 +1,5 @@
+# Inputs for the networking module.
+
 variable "name_prefix" {
   type = string
 }

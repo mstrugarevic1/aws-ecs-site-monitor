@@ -1,3 +1,5 @@
+# ECS, load balancer and task role values, used by the observability module and dev outputs.
+
 output "cluster_name" {
   value = aws_ecs_cluster.this.name
 }

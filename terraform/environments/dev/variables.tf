@@ -1,3 +1,5 @@
+# Inputs for the dev environment. See terraform.tfvars.example for sample values.
+
 variable "aws_region" {
   type    = string
   default = "us-east-1"

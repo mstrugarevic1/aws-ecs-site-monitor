@@ -1,3 +1,5 @@
+# DynamoDB table names and ARNs, used by the ECS module.
+
 output "monitors_table_name" {
   value = aws_dynamodb_table.monitors.name
 }

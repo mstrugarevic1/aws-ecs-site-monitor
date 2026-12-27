@@ -1,3 +1,6 @@
+# Deploys the current main commit to AWS: builds the image and applies Terraform.
+# Started manually from GitHub Actions.
+
 name: Deploy
 
 on:
