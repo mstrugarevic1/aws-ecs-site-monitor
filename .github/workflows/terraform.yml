@@ -1,3 +1,5 @@
+# Checks Terraform formatting and validity when Terraform files change.
+
 name: Terraform
 
 on:

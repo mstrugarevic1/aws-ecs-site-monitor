@@ -1,3 +1,5 @@
+# DynamoDB tables for monitors and check results.
+
 resource "aws_dynamodb_table" "monitors" {
   name         = "${var.name_prefix}-monitors"
   billing_mode = "PAY_PER_REQUEST"

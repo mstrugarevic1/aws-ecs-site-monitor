@@ -1,8 +1,10 @@
+"""Tests for the JSON log formatter and logging setup."""
+
 import json
 import logging
 import sys
 
-from app.common.logging import JsonFormatter, configure_logging
+from app.config import JsonFormatter, configure_logging
 
 
 def test_json_formatter_adds_exception_and_count() -> None:

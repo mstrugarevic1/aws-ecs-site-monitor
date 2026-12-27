@@ -1,3 +1,5 @@
+# Runs lint, type checks, tests and a Docker build on pull requests and pushes to main.
+
 name: CI
 
 on:

@@ -1,3 +1,5 @@
+# Inputs for the observability module.
+
 variable "name_prefix" {
   type = string
 }

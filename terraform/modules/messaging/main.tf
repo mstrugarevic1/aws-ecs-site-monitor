@@ -1,3 +1,5 @@
+# SQS queue for check jobs with a dead-letter queue, and the SNS topic for alerts.
+
 resource "aws_sqs_queue" "dead_letter" {
   name                      = "${var.name_prefix}-checks-dlq"
   message_retention_seconds = 1209600

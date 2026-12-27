@@ -1,3 +1,5 @@
+"""Tests for the HTTP API, the dashboard and the local/AWS runtime selection."""
+
 import asyncio
 import importlib
 import sys
@@ -8,11 +10,9 @@ from typing import Any, cast
 import pytest
 from fastapi.testclient import TestClient
 
-from app.domain.models import CheckResult, MonitorStatus
-from app.repositories.memory import InMemoryMonitorRepository
-from app.services.http_checker import HttpCheckOutcome
-from app.services.notifier import LocalLoggingNotifier
-from app.services.queue import InMemoryQueueClient
+from app.backends import InMemoryMonitorRepository, InMemoryQueueClient, LocalLoggingNotifier
+from app.models import CheckResult, MonitorStatus
+from app.worker import HttpCheckOutcome
 
 AWS_RUNTIME_ENV = (
     "AWS_REGION",
@@ -31,13 +31,13 @@ def local_runtime_env(monkeypatch):
 
 
 def reload_api_main():
-    import app.api.main
-    import app.common.config
+    import app.api
+    import app.config
     import app.runtime
 
-    importlib.reload(app.common.config)
+    importlib.reload(app.config)
     importlib.reload(app.runtime)
-    return importlib.reload(app.api.main)
+    return importlib.reload(app.api)
 
 
 def create_test_app():

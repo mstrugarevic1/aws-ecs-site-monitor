@@ -1,3 +1,5 @@
+# Dev environment: connects the networking, ECR, database, messaging, ECS and observability modules.
+
 data "aws_availability_zones" "available" {
   state = "available"
 

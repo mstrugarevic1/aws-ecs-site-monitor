@@ -1,3 +1,5 @@
+# Inputs for the messaging module.
+
 variable "name_prefix" {
   type = string
 }

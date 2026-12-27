@@ -1,3 +1,5 @@
+# Inputs for the ECS module.
+
 variable "name_prefix" {
   type = string
 }

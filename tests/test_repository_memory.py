@@ -1,7 +1,9 @@
+"""Tests for the in-memory monitor repository."""
+
 from datetime import UTC, datetime
 
-from app.domain.models import CheckResult, Monitor, MonitorStatus
-from app.repositories.memory import InMemoryMonitorRepository
+from app.backends import InMemoryMonitorRepository
+from app.models import CheckResult, Monitor, MonitorStatus
 
 
 async def test_memory_repository_crud_and_results() -> None:

@@ -1,3 +1,6 @@
+# Builds the one image used by the API, worker and scheduler.
+# The default command starts the API; Compose and ECS override it for the other roles.
+
 FROM python:3.12-slim AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -30,4 +33,4 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD python -c "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/healthz', timeout=3).read()"
 
-CMD ["python", "-m", "app.api.main"]
+CMD ["python", "-m", "app.api"]

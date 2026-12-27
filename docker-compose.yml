@@ -1,8 +1,10 @@
+# Runs the API locally. The scheduler and worker start only with the "jobs" profile.
+
 services:
   api:
     build: .
     image: aws-ecs-site-monitor:local
-    command: ["python", "-m", "app.api.main"]
+    command: ["python", "-m", "app.api"]
     environment:
       ALLOW_PRIVATE_TARGETS: "false"
     ports:
@@ -10,7 +12,7 @@ services:
 
   scheduler:
     image: aws-ecs-site-monitor:local
-    command: ["python", "-m", "app.scheduler.main"]
+    command: ["python", "-m", "app.scheduler"]
     environment:
       ALLOW_PRIVATE_TARGETS: "false"
     healthcheck:
@@ -19,7 +21,7 @@ services:
 
   worker:
     image: aws-ecs-site-monitor:local
-    command: ["python", "-m", "app.worker.main"]
+    command: ["python", "-m", "app.worker"]
     environment:
       ALLOW_PRIVATE_TARGETS: "false"
     healthcheck:

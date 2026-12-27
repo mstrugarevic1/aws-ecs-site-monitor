@@ -1,3 +1,5 @@
+# VPC, public and private subnets, NAT, DynamoDB endpoint and security groups.
+
 locals {
   nat_gateway_count = var.single_nat_gateway ? 1 : length(var.private_subnet_cidrs)
 }

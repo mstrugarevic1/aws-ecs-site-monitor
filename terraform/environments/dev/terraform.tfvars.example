@@ -1,3 +1,4 @@
+# Sample input values for the dev environment.
 # Copy locally after AWS deployment is explicitly approved.
 # Do not commit real account IDs, email addresses, credentials, or personal values.
 
