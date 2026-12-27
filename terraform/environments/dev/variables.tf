@@ -52,8 +52,9 @@ variable "alb_ingress_cidrs" {
 }
 
 variable "availability_zones" {
-  type    = list(string)
-  default = ["us-east-1a", "us-east-1b"]
+  type        = list(string)
+  default     = []
+  description = "Optional override. An empty list uses the first two available zones in the region."
 }
 
 variable "result_ttl_days" {

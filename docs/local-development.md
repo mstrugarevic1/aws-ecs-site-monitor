@@ -19,12 +19,14 @@ Open `http://127.0.0.1:8000/`.
 
 The lightweight dashboard is served by FastAPI. Monitor creation is currently done through the API, Swagger UI at `/docs`, or ReDoc at `/redoc`.
 
-Run one scheduler pass or one worker loop entry:
+Run the scheduler or the worker:
 
 ```bash
 make run-scheduler
 make run-worker
 ```
+
+`make run-scheduler` runs once and exits. `make run-worker` runs until you stop it with `Ctrl+C`.
 
 Docker Compose can build and run the API container:
 

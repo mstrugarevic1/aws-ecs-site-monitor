@@ -56,6 +56,13 @@ If you ran an older version of the bootstrap script, run it again to update the 
 
 Optionally add a `NOTIFICATION_EMAIL` variable to the environment. AWS sends a confirmation message before that address receives SNS notifications.
 
+## Checklist
+
+1. The CI and Terraform workflows are green on `main`.
+2. The bootstrap script has run with the current version.
+3. `ALB_INGRESS_CIDRS` contains your current public IP address with `/32`.
+4. `NOTIFICATION_EMAIL` is set, if you want alerts. Confirm the email from AWS after the deployment.
+
 ## Deploy
 
 Push the commit to `main`, open **Actions → Deploy → Run workflow**, enable `confirm_deploy`, and approve the `aws-dev` environment when prompted.
@@ -77,3 +84,29 @@ The first ECR-only apply emits Terraform's targeted-apply warning. This is expec
 Do not use the default local image value for a real ECS deployment.
 
 The NAT Gateway has an hourly cost from the first deployment. See [Cost and Cleanup](cost-and-cleanup.md) for the cost and the steps to destroy the environment.
+
+## Test the Deployment
+
+If you use alerts, confirm the AWS subscription email first. SNS does not send alerts to an unconfirmed address.
+
+1. Open the dashboard URL from the run summary.
+2. Add one monitor that works and one that fails. The second one expects status `500`, but the site returns `200`:
+
+   ```bash
+   ALB_URL=http://your-alb-dns-name
+
+   curl -X POST "$ALB_URL/api/v1/monitors" \
+     -H "Content-Type: application/json" \
+     -d '{"name": "Working", "url": "https://example.com/"}'
+
+   curl -X POST "$ALB_URL/api/v1/monitors" \
+     -H "Content-Type: application/json" \
+     -d '{"name": "Failing", "url": "https://example.com/", "expected_status": 500, "failure_threshold": 2}'
+   ```
+
+3. Wait until the failing monitor reaches its failure threshold. With a threshold of `2` and a check every five minutes, this takes about 10 minutes.
+4. Check the results:
+   - the dashboard shows `UP` for the first monitor and `DOWN` for the second;
+   - `GET /api/v1/monitors/{monitor_id}/results` returns results for both;
+   - one alert email arrived for the failing monitor;
+   - the DLQ, `<name prefix>-checks-dlq`, is empty in the SQS console.
