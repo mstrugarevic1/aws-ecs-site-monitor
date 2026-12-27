@@ -24,4 +24,3 @@
 
 - The API has no authentication or authorization. Anyone who can reach the ALB can change monitors.
 - HTTPS, a domain, and an ACM certificate are not configured.
-- The IAM policies have not been tested on AWS.

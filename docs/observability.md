@@ -16,5 +16,3 @@ Prepared CloudWatch alarms cover:
 The alarms have no actions. They do not send notifications and are visible only in CloudWatch.
 
 The prepared dashboard includes ALB request/error/latency metrics, CPU and memory metrics for the API and worker services, and SQS queue depth/age/DLQ metrics.
-
-These resources are defined in Terraform but have not been deployed from this repository.
