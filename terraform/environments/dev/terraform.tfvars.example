@@ -15,3 +15,6 @@ private_subnet_cidrs = ["10.20.11.0/24", "10.20.12.0/24"]
 single_nat_gateway = true
 
 result_ttl_days = 7
+
+# Optional. An empty list uses the first two available zones in the region.
+availability_zones = []

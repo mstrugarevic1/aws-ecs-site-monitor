@@ -1,3 +1,17 @@
+data "aws_availability_zones" "available" {
+  state = "available"
+
+  # Exclude Local Zones.
+  filter {
+    name   = "opt-in-status"
+    values = ["opt-in-not-required"]
+  }
+}
+
+locals {
+  availability_zones = length(var.availability_zones) > 0 ? var.availability_zones : slice(data.aws_availability_zones.available.names, 0, 2)
+}
+
 module "networking" {
   source = "../../modules/networking"
 
@@ -7,7 +21,7 @@ module "networking" {
   private_subnet_cidrs = var.private_subnet_cidrs
   single_nat_gateway   = var.single_nat_gateway
   alb_ingress_cidrs    = var.alb_ingress_cidrs
-  availability_zones   = var.availability_zones
+  availability_zones   = local.availability_zones
 }
 
 module "ecr" {

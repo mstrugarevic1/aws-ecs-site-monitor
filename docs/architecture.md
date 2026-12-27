@@ -6,9 +6,9 @@ Site Monitor is one Python/FastAPI codebase packaged into one Docker image. The 
 
 ## Runtime Roles
 
-- API service: serves the lightweight dashboard and monitor API, reads and writes monitor state, and enqueues manual checks.
+- API service (Monitoring Task in the architecture diagram): serves the lightweight dashboard and monitor API, reads and writes monitor state, and enqueues manual checks.
 - Scheduler task: scans enabled monitors and sends check jobs to the queue.
-- Worker service: receives queued jobs, runs HTTP checks, writes result history, updates monitor status, and publishes alert or recovery notifications.
+- Worker service (Checker Worker in the diagrams): receives queued jobs, runs HTTP checks, writes result history, updates monitor status, and publishes alert or recovery notifications.
 
 ## Network
 
@@ -21,23 +21,16 @@ Site Monitor is one Python/FastAPI codebase packaged into one Docker image. The 
 
 ## Check Flow
 
-```text
-Client -> ALB -> API -> DynamoDB
-                 |
-                 +-> SQS
+![Site Monitor check flow](images/site-monitor-check-flow.png)
 
-EventBridge -> Scheduler -> SQS -> Worker -> target HTTP endpoint
-                                  |
-                                  +-> DynamoDB
-                                  +-> SNS
-```
+1. An EventBridge schedule starts the scheduler task every five minutes.
+2. The scheduler reads the enabled monitors from DynamoDB and sends one check job for each to SQS.
+3. The worker takes a job from SQS.
+4. The worker sends an HTTP `GET` request to the website through the NAT Gateway.
+5. The worker stores the result and updates the monitor in DynamoDB.
+6. The worker publishes to SNS when a monitor reaches its failure threshold, and when it recovers after an alert.
 
-1. A user creates or updates HTTP endpoint monitors through the API.
-2. The API stores monitor definitions and can enqueue a manual check.
-3. EventBridge triggers the scheduler, which enqueues checks for enabled monitors.
-4. Workers consume SQS messages and call the target HTTP endpoint with an HTTP `GET` request through the NAT Gateway.
-5. Workers store check results and update monitor state in DynamoDB.
-6. Workers publish SNS notifications when a monitor crosses its failure threshold, and when it recovers after an alert.
+Users add monitors through the API, which stores them in DynamoDB. A manual check skips steps 1 and 2: the API sends the job directly to SQS.
 
 ## Local Runtime
 
