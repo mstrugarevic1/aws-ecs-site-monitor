@@ -24,4 +24,4 @@
 
 - The API has no authentication or authorization. Anyone who can reach the ALB can change monitors.
 - HTTPS, a domain, and an ACM certificate are not configured.
-- The IAM policies have not been tested on AWS.
+- The ECS task roles were tested on AWS. The GitHub deployment role has not been used for a deployment yet.

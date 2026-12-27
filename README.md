@@ -1,10 +1,21 @@
-# Site Monitor
+# aws-ecs-site-monitor
 
 Site Monitor checks websites and HTTP services and records their status and response time. It sends an alert when a site fails repeatedly and another message when it recovers.
 
-**Status:** This is a learning project. The Terraform code has not been deployed to AWS yet.
+You add a site through the API. Every five minutes, a scheduler puts one check job for each site in a queue. A worker takes each job, sends a request to the site, and compares the returned status code with the expected one. The latest status is on the dashboard. The application is written in Python with FastAPI, runs on Amazon ECS Fargate, and is defined in Terraform.
 
-[Architecture](#architecture) · [Dashboard](#dashboard) · [Quick Start](#quick-start) · [Configuration](#configuration) · [API](#api) · [Deploy to AWS](#deploy-to-aws) · [Limitations](#limitations) · [Documentation](#documentation)
+**Status:** This is a learning project. It was deployed to AWS and tested in December 2026, and then removed. The `Deploy` workflow has not been run yet; the test used Terraform from a local machine.
+
+## Contents
+
+- [Architecture](#architecture)
+- [Dashboard](#dashboard)
+- [Quick Start](#quick-start)
+- [Configuration](#configuration)
+- [API](#api)
+- [Deploy to AWS](#deploy-to-aws)
+- [Limitations](#limitations)
+- [Documentation](#documentation)
 
 ## Architecture
 
@@ -48,6 +59,13 @@ Run a check with the `monitor_id` from the response, then open `http://127.0.0.1
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/monitors/MONITOR_ID/check
+```
+
+List or delete monitors:
+
+```bash
+curl http://127.0.0.1:8000/api/v1/monitors
+curl -X DELETE http://127.0.0.1:8000/api/v1/monitors/MONITOR_ID
 ```
 
 ## Configuration

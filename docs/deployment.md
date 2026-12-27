@@ -1,6 +1,6 @@
 # Deployment
 
-Terraform defines the target AWS environment for Site Monitor, but this repository has not completed an AWS deployment.
+Terraform defines the AWS environment for Site Monitor.
 
 Local validation:
 
@@ -17,7 +17,7 @@ make terraform-validate
 - Terraform declares an S3 backend; the deployment workflow supplies its bucket, key, region, and lock table.
 - The bootstrap script prepares remote state, GitHub OIDC trust, and deployment variables.
 - The deployment workflow is manually triggered and guarded by the `aws-dev` environment.
-- No `terraform apply` has been run from this repository.
+- The environment was deployed with Terraform from a local machine in December 2026, tested, and removed. The deployment workflow has not been run yet.
 
 ## Before Deployment
 
