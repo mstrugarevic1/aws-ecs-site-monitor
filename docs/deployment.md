@@ -13,7 +13,7 @@ make terraform-validate
 
 ## Current State
 
-- Terraform modules define networking, ECR, DynamoDB, SQS/SNS, ECS/Fargate, ALB, EventBridge scheduling, IAM, and CloudWatch resources for the API, scheduler, and worker roles.
+- Terraform modules define networking with public and private subnets, ECR, DynamoDB, SQS/SNS, ECS/Fargate, ALB, EventBridge scheduling, IAM, and CloudWatch resources for the API, scheduler, and worker roles.
 - Terraform declares an S3 backend; the deployment workflow supplies its bucket, key, region, and lock table.
 - The bootstrap script prepares remote state, GitHub OIDC trust, and deployment variables.
 - The deployment workflow is manually triggered and guarded by the `aws-dev` environment.
@@ -43,6 +43,17 @@ The role can manage the AWS services used by this project and IAM roles beginnin
 
 The authenticated GitHub user is the default reviewer and may approve their own deployment. Set `GITHUB_REVIEWER` when running the script to choose another repository user. The script does not deploy the application.
 
+Set the CIDR blocks that can reach the ALB. The application has no authentication, so use only addresses that you trust. The value is a JSON list, and the workflow stops if it is missing:
+
+```bash
+gh variable set ALB_INGRESS_CIDRS \
+  --repo owner/aws-ecs-site-monitor \
+  --env aws-dev \
+  --body '["203.0.113.10/32"]'
+```
+
+If you ran an older version of the bootstrap script, run it again to update the deployment role.
+
 Optionally add a `NOTIFICATION_EMAIL` variable to the environment. AWS sends a confirmation message before that address receives SNS notifications.
 
 ## Deploy
@@ -57,8 +68,12 @@ The workflow:
 - builds a Linux AMD64 image tagged with the Git commit SHA, or reuses that tag on a retry;
 - plans and applies the complete Terraform configuration;
 - waits for the API and worker ECS services;
-- verifies `/healthz` through the ALB and writes its URL to the run summary.
+- waits until the ALB reports healthy API targets and writes the ALB URL to the run summary.
+
+The GitHub runner cannot open the ALB URL, because its address is not in `ALB_INGRESS_CIDRS`. Open the URL from an allowed address to check the dashboard.
 
 The first ECR-only apply emits Terraform's targeted-apply warning. This is expected because the repository must exist before its first image can be pushed.
 
 Do not use the default local image value for a real ECS deployment.
+
+The NAT Gateway has an hourly cost from the first deployment. See [Cost and Cleanup](cost-and-cleanup.md) for the cost and the steps to destroy the environment.

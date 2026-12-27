@@ -3,12 +3,6 @@ variable "aws_region" {
   default = "us-east-1"
 }
 
-variable "aws_account_id" {
-  type        = string
-  default     = ""
-  description = "Future deployment account ID. Leave empty during local validation."
-}
-
 variable "name_prefix" {
   type    = string
   default = "aws-ecs-site-monitor-dev"
@@ -34,6 +28,27 @@ variable "vpc_cidr" {
 variable "public_subnet_cidrs" {
   type    = list(string)
   default = ["10.20.1.0/24", "10.20.2.0/24"]
+}
+
+variable "private_subnet_cidrs" {
+  type    = list(string)
+  default = ["10.20.11.0/24", "10.20.12.0/24"]
+}
+
+variable "single_nat_gateway" {
+  type        = bool
+  default     = true
+  description = "Use one NAT Gateway for all private subnets. Set to false for one in each Availability Zone."
+}
+
+variable "alb_ingress_cidrs" {
+  type        = list(string)
+  description = "CIDR blocks that can reach the ALB on port 80. The application has no authentication."
+
+  validation {
+    condition     = length(var.alb_ingress_cidrs) > 0 && alltrue([for cidr in var.alb_ingress_cidrs : can(cidrnetmask(cidr))])
+    error_message = "Set at least one valid IPv4 CIDR block."
+  }
 }
 
 variable "availability_zones" {

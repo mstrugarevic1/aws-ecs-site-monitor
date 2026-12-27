@@ -47,8 +47,8 @@ class InMemoryMonitorRepository:
     async def result_exists(self, monitor_id: str, job_id: str) -> bool:
         return any(result.job_id == job_id for result in self._results.get(monitor_id, []))
 
-    async def list_results(self, monitor_id: str) -> list[CheckResult]:
-        return [deepcopy(item) for item in self._results.get(monitor_id, [])]
+    async def list_results(self, monitor_id: str, limit: int = 100) -> list[CheckResult]:
+        return [deepcopy(item) for item in self._results.get(monitor_id, [])[:limit]]
 
     async def ready(self) -> bool:
         return True

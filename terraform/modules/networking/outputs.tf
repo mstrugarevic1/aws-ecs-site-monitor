@@ -6,6 +6,17 @@ output "public_subnet_ids" {
   value = aws_subnet.public[*].id
 }
 
+output "private_subnet_ids" {
+  value = aws_subnet.private[*].id
+
+  # Tasks in these subnets need the NAT routes to pull images and reach AWS APIs.
+  depends_on = [
+    aws_route_table.private,
+    aws_route_table_association.private,
+    aws_route_table_association.public,
+  ]
+}
+
 output "alb_security_group_id" {
   value = aws_security_group.alb.id
 }

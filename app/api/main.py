@@ -3,6 +3,7 @@ from fastapi import FastAPI
 
 from app import runtime
 from app.api.routes import router
+from app.common.config import settings
 from app.common.logging import configure_logging
 from app.repositories.interfaces import MonitorRepository
 from app.services.http_checker import CheckClient, HttpChecker
@@ -23,7 +24,7 @@ def create_app(
             "Lightweight HTTP endpoint monitoring application for websites, APIs, "
             "health-check endpoints, and HTTP-accessible services."
         ),
-        version="0.1.0",
+        version=settings.app_version,
     )
     app.state.repository = repository if repository is not None else runtime.repository
     app.state.queue = queue if queue is not None else runtime.queue

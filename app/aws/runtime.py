@@ -1,17 +1,31 @@
 import asyncio
 import json
+import logging
+from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import boto3
 from boto3.dynamodb.conditions import Key
+from pydantic import ValidationError
 
 from app.domain.models import CheckJob, CheckResult, Monitor
 from app.services.queue import QueueMessage
 
+logger = logging.getLogger(__name__)
+
 
 def _clean(item: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in item.items() if value is not None}
+
+
+async def _read_pages(operation: Callable[..., dict[str, Any]], **kwargs: Any) -> AsyncIterator[list[dict[str, Any]]]:
+    while True:
+        response = await asyncio.to_thread(operation, **kwargs)
+        yield response.get("Items", [])
+        if "LastEvaluatedKey" not in response:
+            return
+        kwargs["ExclusiveStartKey"] = response["LastEvaluatedKey"]
 
 
 class DynamoDBMonitorRepository:
@@ -26,8 +40,7 @@ class DynamoDBMonitorRepository:
         return monitor
 
     async def list_monitors(self) -> list[Monitor]:
-        response = await asyncio.to_thread(self.monitors.scan)
-        return [Monitor.model_validate(item) for item in response.get("Items", [])]
+        return [Monitor.model_validate(item) async for page in _read_pages(self.monitors.scan) for item in page]
 
     async def get(self, monitor_id: str) -> Monitor | None:
         response = await asyncio.to_thread(self.monitors.get_item, Key={"monitor_id": monitor_id})
@@ -48,9 +61,13 @@ class DynamoDBMonitorRepository:
     async def delete(self, monitor_id: str) -> bool:
         existed = await self.get(monitor_id) is not None
         await asyncio.to_thread(self.monitors.delete_item, Key={"monitor_id": monitor_id})
-        for result in await self.list_results(monitor_id):
-            checked_at = result.checked_at.isoformat().replace("+00:00", "Z")
-            await asyncio.to_thread(self.results.delete_item, Key={"monitor_id": monitor_id, "checked_at": checked_at})
+        async for page in _read_pages(
+            self.results.query,
+            KeyConditionExpression=Key("monitor_id").eq(monitor_id),
+            ProjectionExpression="monitor_id, checked_at",
+        ):
+            for key in page:
+                await asyncio.to_thread(self.results.delete_item, Key=key)
         return existed
 
     async def add_result(self, result: CheckResult) -> CheckResult:
@@ -62,15 +79,28 @@ class DynamoDBMonitorRepository:
         return result
 
     async def result_exists(self, monitor_id: str, job_id: str) -> bool:
-        return any(result.job_id == job_id for result in await self.list_results(monitor_id))
+        async for page in _read_pages(
+            self.results.query,
+            KeyConditionExpression=Key("monitor_id").eq(monitor_id),
+            ProjectionExpression="job_id",
+            ScanIndexForward=False,
+        ):
+            if any(item["job_id"] == job_id for item in page):
+                return True
+        return False
 
-    async def list_results(self, monitor_id: str) -> list[CheckResult]:
-        response = await asyncio.to_thread(
+    async def list_results(self, monitor_id: str, limit: int = 100) -> list[CheckResult]:
+        results: list[CheckResult] = []
+        async for page in _read_pages(
             self.results.query,
             KeyConditionExpression=Key("monitor_id").eq(monitor_id),
             ScanIndexForward=False,
-        )
-        return [CheckResult.model_validate(item) for item in response.get("Items", [])]
+            Limit=limit,
+        ):
+            results.extend(CheckResult.model_validate(item) for item in page)
+            if len(results) >= limit:
+                break
+        return results[:limit]
 
     async def ready(self) -> bool:
         try:
@@ -94,16 +124,22 @@ class SQSQueueClient:
             self.client.receive_message,
             QueueUrl=self.queue_url,
             MaxNumberOfMessages=1,
-            WaitTimeSeconds=1,
+            WaitTimeSeconds=10,
             AttributeNames=["ApproximateReceiveCount"],
         )
         messages = response.get("Messages", [])
         if not messages:
             return None
         message = messages[0]
+        try:
+            job = CheckJob.model_validate_json(message["Body"])
+        except ValidationError:
+            # Not deleted: SQS moves the message to the DLQ after maxReceiveCount.
+            logger.error("invalid check job message %s", message.get("MessageId"), extra={"component": "worker"})
+            return None
         return QueueMessage(
             receipt_handle=message["ReceiptHandle"],
-            job=CheckJob.model_validate_json(message["Body"]),
+            job=job,
             receive_count=int(message.get("Attributes", {}).get("ApproximateReceiveCount", "1")),
         )
 
@@ -117,6 +153,11 @@ class SQSQueueClient:
             ReceiptHandle=receipt_handle,
             VisibilityTimeout=0,
         )
+
+
+def _sns_subject(event_type: str, name: str) -> str:
+    subject = " ".join(f"Monitor {event_type}: {name}".split())
+    return "".join(char if " " <= char <= "~" else "?" for char in subject)[:99]
 
 
 class SNSNotifier:
@@ -134,6 +175,6 @@ class SNSNotifier:
         await asyncio.to_thread(
             self.client.publish,
             TopicArn=self.topic_arn,
-            Subject=f"Monitor {event_type}: {monitor.name}",
+            Subject=_sns_subject(event_type, monitor.name),
             Message=json.dumps({"event": event_type, "monitor": monitor.model_dump(mode="json")}),
         )

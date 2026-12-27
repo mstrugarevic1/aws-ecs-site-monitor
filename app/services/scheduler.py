@@ -30,5 +30,5 @@ class SchedulerService:
                     "target_host": safe_host(monitor.url),
                 },
             )
-        self.logger.info("scheduler completed", extra={"component": "scheduler", "status": "ok", "latency_ms": count})
+        self.logger.info("scheduler completed", extra={"component": "scheduler", "status": "ok", "count": count})
         return count
