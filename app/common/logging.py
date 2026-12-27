@@ -12,10 +12,12 @@ class JsonFormatter(logging.Formatter):
             "message": record.getMessage(),
             "component": getattr(record, "component", "api"),
         }
-        for key in ("monitor_id", "job_id", "target_host", "status", "latency_ms", "error_type"):
+        for key in ("monitor_id", "job_id", "target_host", "status", "latency_ms", "count", "error_type"):
             value = getattr(record, key, None)
             if value is not None:
                 payload[key] = value
+        if record.exc_info:
+            payload["exception"] = self.formatException(record.exc_info)
         return json.dumps(payload, separators=(",", ":"))
 
 
@@ -25,3 +27,4 @@ def configure_logging() -> None:
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(logging.INFO)
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # INFO logs full URLs

@@ -1,8 +1,9 @@
+import logging
 from datetime import UTC, datetime
 
 from app.domain.models import CheckResult, Monitor, MonitorStatus
 from app.repositories.interfaces import MonitorRepository
-from app.services.http_checker import CheckClient
+from app.services.http_checker import CheckClient, safe_host
 from app.services.notifier import NotificationPublisher
 from app.services.queue import QueueClient, QueueMessage
 
@@ -19,6 +20,7 @@ class WorkerService:
         self.queue = queue
         self.checker = checker
         self.notifier = notifier
+        self.logger = logging.getLogger(__name__)
 
     async def process_next(self) -> bool:
         message = await self.queue.receive_one()
@@ -55,11 +57,24 @@ class WorkerService:
             error_message=outcome.error_message,
         )
         await self.repository.add_result(result)
+        self.logger.info(
+            "check completed",
+            extra={
+                "component": "worker",
+                "monitor_id": monitor.monitor_id,
+                "job_id": job.job_id,
+                "target_host": safe_host(monitor.url),
+                "status": result.status,
+                "latency_ms": result.latency_ms,
+                "error_type": result.error_type,
+            },
+        )
         updated = await self._update_monitor(monitor, result, now)
-        await self._notify(monitor, updated)
+        if updated is not None:
+            await self._notify(monitor, updated)
         return True
 
-    async def _update_monitor(self, monitor: Monitor, result: CheckResult, checked_at: datetime) -> Monitor:
+    async def _update_monitor(self, monitor: Monitor, result: CheckResult, checked_at: datetime) -> Monitor | None:
         failures = 0 if result.status == MonitorStatus.up else monitor.consecutive_failures + 1
         changes = {
             "status": result.status,
@@ -68,13 +83,15 @@ class WorkerService:
             "last_checked_at": checked_at,
             "last_success_at": checked_at if result.status == MonitorStatus.up else monitor.last_success_at,
         }
-        updated = await self.repository.update(monitor.monitor_id, changes)
-        if updated is None:
-            raise RuntimeError("monitor disappeared during update")
-        return updated
+        return await self.repository.update(monitor.monitor_id, changes)
 
     async def _notify(self, before: Monitor, after: Monitor) -> None:
-        if before.consecutive_failures < before.failure_threshold <= after.consecutive_failures:
-            await self.notifier.alert(after)
-        if before.status == MonitorStatus.down and after.status == MonitorStatus.up:
-            await self.notifier.recovery(after)
+        alert_sent = before.consecutive_failures >= before.failure_threshold
+        try:
+            if not alert_sent and after.consecutive_failures >= before.failure_threshold:
+                await self.notifier.alert(after)
+            if alert_sent and after.status == MonitorStatus.up:
+                await self.notifier.recovery(after)
+        except Exception:
+            # The result is already stored, so a retry would skip the job.
+            self.logger.exception("notification failed", extra={"component": "worker", "monitor_id": after.monitor_id})

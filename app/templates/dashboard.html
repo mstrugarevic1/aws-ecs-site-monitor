@@ -5,148 +5,79 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Site Monitor</title>
     <style>
-      :root {
-        color-scheme: light;
-        --bg: #eef2f6;
-        --panel: #ffffff;
-        --text: #101828;
-        --muted: #475467;
-        --line: #98a2b3;
-        --head: #dbe4ef;
-        --up: #027a48;
-        --up-bg: #d1fadf;
-        --down: #b42318;
-        --down-bg: #fee4e2;
-        --unknown: #344054;
-        --unknown-bg: #eaecf0;
-      }
       body {
         margin: 0;
-        font-family: system-ui, sans-serif;
-        color: var(--text);
-        background: var(--bg);
-        font-size: 16px;
+        font-family: Inter, system-ui, sans-serif;
+        font-size: 18px;
+        color: #101828;
+        background: #ffffff;
       }
       main {
-        max-width: 1240px;
+        max-width: 960px;
         margin: 0 auto;
-        padding: 44px 24px;
-      }
-      .header {
-        display: flex;
-        align-items: end;
-        justify-content: space-between;
-        gap: 16px;
-        margin-bottom: 22px;
+        padding: 40px 24px;
       }
       h1 {
-        margin: 0;
-        font-size: 36px;
-        line-height: 1.2;
-      }
-      .count {
-        color: var(--muted);
-        font-size: 16px;
-        white-space: nowrap;
+        margin: 0 0 20px;
+        font-size: 32px;
       }
       .table-wrap {
         overflow-x: auto;
-        background: var(--panel);
-        border: 2px solid var(--line);
-        border-radius: 8px;
-        box-shadow: 0 2px 6px rgb(16 24 40 / 12%);
       }
       table {
         width: 100%;
-        min-width: 980px;
         border-collapse: collapse;
       }
-      th, td {
-        padding: 18px 20px;
-        border-bottom: 1px solid var(--line);
+      th,
+      td {
+        padding: 16px 24px 16px 0;
         text-align: left;
-        font-size: 16px;
-        vertical-align: middle;
+        border-bottom: 1px solid #eaecf0;
       }
       th {
-        background: var(--head);
-        color: #182230;
-        font-size: 14px;
-        font-weight: 700;
-        text-transform: uppercase;
+        padding-block: 10px;
+        font-size: 15px;
+        font-weight: 500;
+        color: #667085;
+        border-bottom: 2px solid #d0d5dd;
       }
       tr:last-child td {
         border-bottom: 0;
       }
+      .muted {
+        color: #475467;
+      }
       .url {
-        color: var(--muted);
         overflow-wrap: anywhere;
       }
-      .status {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        min-width: 112px;
-        padding: 8px 12px;
-        border: 1px solid currentColor;
-        font-size: 16px;
-        font-weight: 800;
+      .time {
+        white-space: nowrap;
       }
-      .status::before {
-        font-size: 18px;
-        line-height: 1;
+      .status {
+        display: inline-block;
+        width: 112px;
+        padding: 6px 0;
+        box-sizing: border-box;
+        border-radius: 8px;
+        font-size: 16px;
+        font-weight: 700;
+        text-align: center;
+        color: #344054;
+        background: #eaecf0;
       }
       .status-up {
-        color: var(--up);
-        background: var(--up-bg);
-      }
-      .status-up::before {
-        content: "↑";
+        color: #027a48;
+        background: #d1fadf;
       }
       .status-down {
-        color: var(--down);
-        background: var(--down-bg);
-      }
-      .status-down::before {
-        content: "↓";
-      }
-      .status-unknown {
-        color: var(--unknown);
-        background: var(--unknown-bg);
-      }
-      .status-unknown::before {
-        content: "?";
-      }
-      .muted {
-        color: var(--muted);
-      }
-      .empty {
-        padding: 22px;
-        background: var(--panel);
-        border: 2px solid var(--line);
-        border-radius: 8px;
-        color: var(--muted);
-        font-size: 16px;
-      }
-      @media (max-width: 640px) {
-        main {
-          padding: 28px 16px;
-        }
-        .header {
-          display: block;
-        }
-        .count {
-          margin-top: 6px;
-        }
+        color: #b42318;
+        background: #fee4e2;
       }
     </style>
   </head>
   <body>
     <main>
-      <div class="header">
-        <h1>Site Monitor</h1>
-        <div class="count">{{ monitors|length }} monitors</div>
-      </div>
+      <h1>Site Monitor</h1>
       {% if monitors %}
         <div class="table-wrap">
           <table>
@@ -154,38 +85,39 @@
               <tr>
                 <th>Name</th>
                 <th>URL</th>
-                <th>Expected</th>
                 <th>Status</th>
-                <th>Failures</th>
-                <th>Last Checked</th>
-                <th>Enabled</th>
+                <th>Last checked</th>
               </tr>
             </thead>
             <tbody>
               {% for monitor in monitors %}
                 <tr>
                   <td><strong>{{ monitor.name }}</strong></td>
-                  <td class="url">{{ monitor.url }}</td>
-                  <td>{{ monitor.expected_status }}</td>
+                  <td class="muted url">{{ monitor.url }}</td>
                   <td>
-                    <span class="status status-{{ monitor.status|lower }}">{{ monitor.status }}</span>
+                    {% if monitor.enabled %}
+                      <span class="status status-{{ monitor.status|lower }}">{{ monitor.status }}</span>
+                    {% else %}
+                      <span class="status">DISABLED</span>
+                    {% endif %}
                   </td>
-                  <td>{{ monitor.consecutive_failures }}</td>
-                  <td class="muted">
+                  <td class="muted time">
                     {% if monitor.last_checked_at %}
-                      {{ monitor.last_checked_at.strftime("%Y-%m-%d %H:%M:%S UTC") }}
+                      {% set checked = monitor.last_checked_at %}
+                      <time datetime="{{ checked.isoformat() }}" title="{{ checked.strftime('%Y-%m-%d %H:%M:%S UTC') }}">
+                        {{- checked.strftime("%H:%M UTC" if checked.date() == today else "%Y-%m-%d %H:%M UTC") -}}
+                      </time>
                     {% else %}
                       Never
                     {% endif %}
                   </td>
-                  <td>{{ "Yes" if monitor.enabled else "No" }}</td>
                 </tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
       {% else %}
-        <div class="empty">No monitors configured.</div>
+        <p class="muted">No monitors configured.</p>
       {% endif %}
     </main>
   </body>

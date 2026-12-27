@@ -12,4 +12,7 @@ def test_deployment_workflow_guards_and_verification() -> None:
     assert "allowed-account-ids:" in workflow
     assert "-target=module.ecr" in workflow
     assert "aws ecs wait services-stable" in workflow
-    assert '"http://$alb_dns/healthz"' in workflow
+    assert "aws elbv2 wait target-in-service" in workflow
+    assert "curl" not in workflow
+    assert "NAME_PREFIX ALB_INGRESS_CIDRS; do" in workflow
+    assert "TF_VAR_alb_ingress_cidrs: ${{ vars.ALB_INGRESS_CIDRS }}" in workflow

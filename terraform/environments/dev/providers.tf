@@ -1,7 +1,11 @@
 provider "aws" {
-  region                      = var.aws_region
-  skip_credentials_validation = true
-  skip_requesting_account_id  = true
-  skip_metadata_api_check     = true
-}
+  region = var.aws_region
 
+  default_tags {
+    tags = {
+      Project     = "aws-ecs-site-monitor"
+      Environment = "dev"
+      ManagedBy   = "terraform"
+    }
+  }
+}

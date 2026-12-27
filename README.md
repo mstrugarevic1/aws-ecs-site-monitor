@@ -1,102 +1,32 @@
 # Site Monitor
 
-Site Monitor is a lightweight HTTP endpoint monitoring application built with FastAPI. It checks configured websites and HTTP service endpoints, records status codes and response times, stores results, and shows the latest state in a minimal server-rendered dashboard.
+Site Monitor checks websites and HTTP services and records their status and response time. It sends an alert when a site fails repeatedly and another message when it recovers.
+
+**Status:** This is a learning project. The Terraform code has not been deployed to AWS yet.
 
 ## Architecture
 
-The project is one Python/FastAPI codebase packaged into one Docker image with three runtime roles:
-
-- API: serves the dashboard and monitor API, reads and writes monitor state, and enqueues manual checks.
-- Scheduler: scans enabled monitors and sends check jobs.
-- Worker: consumes jobs, runs HTTP checks, writes results, updates monitor state, and publishes alert or recovery notifications.
-
-AWS runtime uses ALB, ECS/Fargate, EventBridge, SQS, DynamoDB, SNS, CloudWatch, and Terraform.
-
 ![Site Monitor AWS architecture](docs/images/site-monitor-aws-architecture.png)
+
+The load balancer and NAT Gateway are in public subnets, and all ECS tasks are in private subnets without public IPs.
+
+One Docker image runs in three roles:
+
+| Role | Runs as | What it does |
+|---|---|---|
+| API | ECS service behind the load balancer | Serves the dashboard and the API, stores monitors, and queues manual checks |
+| Scheduler | ECS task started by EventBridge | Queues one check for each enabled monitor |
+| Worker | ECS service that reads from SQS | Sends the HTTP `GET` request, stores the result in DynamoDB, and publishes alerts to SNS |
 
 ## Dashboard
 
-The dashboard is intentionally minimal and server-rendered. It shows configured endpoints, expected HTTP status, current health, failure count, last check time, and enabled state.
-
 ![Site Monitor dashboard](docs/images/site-monitor-dashboard.png)
 
-## Features
+The dashboard is read-only and shows the name, URL, status, and last check time; the other fields are available through the API.
 
-- HTTP `GET` checks for websites, APIs, health-check endpoints, and HTTP-accessible services.
-- Expected HTTP status validation.
-- Response-time tracking.
-- Configurable URL, expected status, timeout, failure threshold, and enabled state.
-- Manual checks through the API.
-- Scheduled checks in AWS through EventBridge.
-- Background worker processing with SQS.
-- DynamoDB monitor and result storage in AWS mode.
-- SNS alert and recovery notification integration.
-- Terraform-defined AWS infrastructure.
+## Quick Start
 
-## How It Works
-
-1. A monitor is created through the FastAPI API.
-2. The scheduler enqueues check jobs for enabled monitors.
-3. A worker sends an HTTP `GET` request to the configured URL.
-4. The worker records HTTP status and request duration.
-5. The worker compares the returned status with `expected_status`.
-6. Results are stored and the latest monitor state is visible in the UI and API.
-
-In Terraform, EventBridge runs the scheduler every five minutes. The current monitor model does not include a per-monitor interval.
-
-## Adding a Monitor
-
-The dashboard is read-only. Add monitors through the API, Swagger UI at `/docs`, or ReDoc at `/redoc`.
-
-```bash
-curl -X POST "http://127.0.0.1:8000/api/v1/monitors" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "Example Website",
-    "url": "https://example.com/",
-    "expected_status": 200,
-    "timeout_seconds": 5,
-    "failure_threshold": 3,
-    "enabled": true
-  }'
-```
-
-Supported fields:
-
-- `name`: required, 1 to 100 characters.
-- `url`: required `http` or `https` URL with a hostname.
-- `expected_status`: optional, 100 to 599, default `200`.
-- `timeout_seconds`: optional, 1 to 30, default `5`.
-- `failure_threshold`: optional, 1 to 10, default `3`.
-- `enabled`: optional, default `true`.
-
-URL validation rejects localhost, loopback, and link-local targets. Private IP targets require `ALLOW_PRIVATE_TARGETS=true`.
-
-Unsupported per-monitor options: custom HTTP method, custom headers, request body, and per-monitor interval.
-
-## FastAPI Application
-
-FastAPI provides monitor creation, retrieval, update, deletion, manual checks, result retrieval, request validation, generated API docs, and the lightweight dashboard.
-
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/` | Dashboard |
-| `GET` | `/healthz` | Application health |
-| `GET` | `/readyz` | Repository readiness |
-| `GET` | `/version` | Application version |
-| `POST` | `/api/v1/monitors` | Create a monitor |
-| `GET` | `/api/v1/monitors` | List monitors |
-| `GET` | `/api/v1/monitors/{monitor_id}` | Get one monitor |
-| `PATCH` | `/api/v1/monitors/{monitor_id}` | Update a monitor |
-| `DELETE` | `/api/v1/monitors/{monitor_id}` | Delete a monitor |
-| `POST` | `/api/v1/monitors/{monitor_id}/check` | Request a manual check |
-| `GET` | `/api/v1/monitors/{monitor_id}/results` | List monitor results |
-| `GET` | `/docs` | Swagger UI |
-| `GET` | `/redoc` | ReDoc |
-
-No React, Vue, Angular, or similar frontend app is required.
-
-## Local Development
+You need Python 3.12.
 
 ```bash
 make install
@@ -104,54 +34,62 @@ make test
 make run-api
 ```
 
-Open `http://127.0.0.1:8000/`.
-
-Local API, scheduler, and worker processes use separate in-memory state. Use AWS-backed runtime when roles need shared queue and repository state.
-
-## Docker
+Add a monitor:
 
 ```bash
-make docker-build
-make docker-up
-make docker-down
+curl -X POST http://127.0.0.1:8000/api/v1/monitors \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Example", "url": "https://example.com/"}'
 ```
 
-The Compose API service exposes `http://127.0.0.1:8000/`.
-
-## AWS Deployment
-
-Terraform defines the target AWS environment, but this repository has not completed an AWS deployment.
-
-Create the remote-state and GitHub OIDC prerequisites from a trusted workstation:
+Run a check with the `monitor_id` from the response, then open `http://127.0.0.1:8000/`:
 
 ```bash
-AWS_PROFILE=my-profile \
-GITHUB_REPOSITORY=owner/aws-ecs-site-monitor \
-./scripts/bootstrap-deployment.sh
+curl -X POST http://127.0.0.1:8000/api/v1/monitors/MONITOR_ID/check
 ```
 
-The script does not deploy the application. It adds the authenticated GitHub user as the `aws-dev` reviewer; after it completes, run the `Deploy` workflow manually from `main`. See the [deployment guide](docs/deployment.md) for the security scope and deployment sequence.
+## Configuration
 
-Validate Terraform locally:
+| Field | Default | Limits |
+|---|---|---|
+| `name` | required | 1 to 100 characters |
+| `url` | required | `http` or `https`; see [allowed targets](docs/security-considerations.md#monitored-targets) |
+| `expected_status` | `200` | 100 to 599 |
+| `timeout_seconds` | `5` | 1 to 30 |
+| `failure_threshold` | `3` | 1 to 10 failed checks before an alert |
+| `enabled` | `true` | `true` or `false` |
 
-```bash
-make terraform-format
-make terraform-validate
-```
+## API
 
-`terraform init -backend=false` needs provider registry access but not AWS credentials.
+The full API reference is at `/docs` when the application is running.
 
-## Scope
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/v1/monitors` | Add a monitor |
+| `GET` | `/api/v1/monitors` | List monitors |
+| `PATCH` | `/api/v1/monitors/{monitor_id}` | Change a monitor |
+| `DELETE` | `/api/v1/monitors/{monitor_id}` | Delete a monitor and its results |
+| `POST` | `/api/v1/monitors/{monitor_id}/check` | Run a check |
+| `GET` | `/api/v1/monitors/{monitor_id}/results` | List results, newest first |
 
-Site Monitor is a focused reference implementation, not a commercial monitoring platform. The frontend is intentionally minimal so the project can focus on HTTP monitoring, backend workflows, AWS architecture, deployment, and infrastructure automation.
+## Deploy to AWS
+
+1. Run `scripts/bootstrap-deployment.sh` once to create the Terraform state storage and the GitHub deployment role.
+2. Set the `ALB_INGRESS_CIDRS` variable in the `aws-dev` GitHub environment.
+3. Run the `Deploy` workflow from `main`.
+
+The NAT Gateway costs money every hour, even when the application is idle. See [Cost and Cleanup](docs/cost-and-cleanup.md).
+
+The [deployment guide](docs/deployment.md) has the commands and details.
 
 ## Limitations
 
-- AWS deployment has not been proven from this repository.
-- No authentication or authorization is implemented.
-- HTTPS, custom domain, and ACM certificate are not configured.
-- Full SSRF protection is not implemented.
-- Local API, scheduler, and worker processes do not share in-memory state.
+- There is no authentication and no HTTPS.
+- There is one NAT Gateway by default, so outbound traffic depends on one Availability Zone.
+- The schedule is the same for all monitors: every five minutes.
+- Local processes do not share data.
+- Checks always use `GET`, without custom headers or a request body.
+- DNS rebinding can bypass the check for private addresses.
 
 ## Documentation
 
@@ -160,6 +98,4 @@ Site Monitor is a focused reference implementation, not a commercial monitoring 
 - [Deployment](docs/deployment.md)
 - [Observability](docs/observability.md)
 - [Security Considerations](docs/security-considerations.md)
-- [Limitations](docs/limitations.md)
 - [Cost and Cleanup](docs/cost-and-cleanup.md)
-- [Implementation Notes](docs/implementation-notes.md)

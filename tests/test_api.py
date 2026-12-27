@@ -1,11 +1,14 @@
+import asyncio
 import importlib
 import sys
 import types
+from datetime import UTC, datetime
 from typing import Any, cast
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.domain.models import CheckResult, MonitorStatus
 from app.repositories.memory import InMemoryMonitorRepository
 from app.services.http_checker import HttpCheckOutcome
 from app.services.notifier import LocalLoggingNotifier
@@ -98,6 +101,7 @@ def test_health_readiness_version_and_dashboard() -> None:
     dashboard = client.get("/")
     assert dashboard.status_code == 200
     assert "Site Monitor" in dashboard.text
+    assert "No monitors configured." in dashboard.text
 
     client.post(
         "/api/v1/monitors",
@@ -111,7 +115,29 @@ def test_health_readiness_version_and_dashboard() -> None:
         },
     )
     dashboard = client.get("/")
-    assert "Last Checked" in dashboard.text
+    assert "Last checked" in dashboard.text
+    assert "https://example.com/health" in dashboard.text
+    assert "Never" in dashboard.text
+
+
+def test_dashboard_shows_disabled_monitor() -> None:
+    client = TestClient(create_test_app())
+    client.post("/api/v1/monitors", json={"name": "Example API", "url": "https://example.com/health", "enabled": False})
+
+    dashboard = client.get("/")
+
+    assert "DISABLED" in dashboard.text
+    assert "UNKNOWN" not in dashboard.text
+
+
+def test_dashboard_shows_date_for_check_from_earlier_day() -> None:
+    app = create_test_app()
+    client = TestClient(app)
+    created = client.post("/api/v1/monitors", json={"name": "Example API", "url": "https://example.com/health"}).json()
+    checked_at = datetime(2026, 1, 2, 3, 4, tzinfo=UTC)
+    asyncio.run(app.state.repository.update(created["monitor_id"], {"last_checked_at": checked_at}))
+
+    assert ">2026-01-02 03:04 UTC<" in client.get("/").text
 
 
 def test_api_crud_manual_check_and_results() -> None:
@@ -178,6 +204,44 @@ def test_local_manual_check_updates_monitor_status() -> None:
     assert monitor["status"] == "UP"
     assert monitor["latency_ms"] == 12
     assert len(client.get(f"/api/v1/monitors/{created['monitor_id']}/results").json()) == 1
+
+    dashboard = client.get("/")
+    assert '<span class="status status-up">UP</span>' in dashboard.text
+
+
+@pytest.mark.parametrize("field", ["name", "url", "expected_status", "timeout_seconds", "failure_threshold", "enabled"])
+def test_patch_rejects_null(field: str) -> None:
+    client = TestClient(create_test_app())
+    created = client.post("/api/v1/monitors", json={"name": "Example API", "url": "https://example.com/health"}).json()
+
+    assert client.patch(f"/api/v1/monitors/{created['monitor_id']}", json={field: None}).status_code == 422
+
+
+def test_results_limit() -> None:
+    app = create_test_app()
+    client = TestClient(app)
+    created = client.post("/api/v1/monitors", json={"name": "Example API", "url": "https://example.com/health"}).json()
+    url = f"/api/v1/monitors/{created['monitor_id']}/results"
+
+    async def add_results() -> None:
+        for index in range(101):
+            await app.state.repository.add_result(
+                CheckResult(
+                    monitor_id=created["monitor_id"],
+                    checked_at=datetime(2026, 1, 1, 0, index // 60, index % 60, tzinfo=UTC),
+                    job_id=f"job-{index}",
+                    status=MonitorStatus.up,
+                )
+            )
+
+    asyncio.run(add_results())
+
+    assert len(client.get(url).json()) == 100
+    assert [item["job_id"] for item in client.get(url, params={"limit": 2}).json()] == ["job-100", "job-99"]
+    assert client.get(url, params={"limit": 0}).status_code == 422
+    assert client.get(url, params={"limit": 501}).status_code == 422
+    schema = client.get("/openapi.json").json()["paths"]["/api/v1/monitors/{monitor_id}/results"]["get"]
+    assert "CheckResult" in str(schema["responses"]["200"])
 
 
 def test_api_rejects_unsafe_url() -> None:

@@ -18,10 +18,6 @@ variable "worker_service_name" {
   type = string
 }
 
-variable "alb_name" {
-  type = string
-}
-
 variable "alb_arn_suffix" {
   type = string
 }

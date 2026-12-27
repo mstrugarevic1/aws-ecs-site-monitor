@@ -52,6 +52,8 @@ def test_monitor_input_validation_rejects_bad_values(field: str, value: object) 
         "http://10.0.0.1/health",
         "http://172.16.0.1/health",
         "http://192.168.1.10/health",
+        "http://224.0.0.1/health",
+        "http://[::ffff:127.0.0.1]/health",
     ],
 )
 def test_url_safety_rejects_unsafe_targets(url: str) -> None:
@@ -60,6 +62,6 @@ def test_url_safety_rejects_unsafe_targets(url: str) -> None:
 
 
 def test_url_safety_allows_private_ip_when_explicitly_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("ALLOW_PRIVATE_TARGETS", "true")
+    monkeypatch.setattr("app.domain.validation.settings.allow_private_targets", True)
 
     assert validate_target_url("http://10.0.0.1/health") == "http://10.0.0.1/health"

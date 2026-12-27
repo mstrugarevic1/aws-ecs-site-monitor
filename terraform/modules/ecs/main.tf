@@ -102,6 +102,7 @@ data "aws_iam_policy_document" "api" {
   statement {
     actions = [
       "dynamodb:DeleteItem",
+      "dynamodb:DescribeTable",
       "dynamodb:GetItem",
       "dynamodb:PutItem",
       "dynamodb:Query",
@@ -197,7 +198,8 @@ resource "aws_ecs_task_definition" "api" {
       { name = "MONITORS_TABLE", value = var.monitors_table_name },
       { name = "CHECK_RESULTS_TABLE", value = var.check_results_table_name },
       { name = "ALERTS_TOPIC_ARN", value = var.alerts_topic_arn },
-      { name = "AWS_REGION", value = var.aws_region }
+      { name = "AWS_REGION", value = var.aws_region },
+      { name = "RESULT_TTL_DAYS", value = tostring(var.result_ttl_days) }
     ]
     logConfiguration = {
       logDriver = "awslogs"
@@ -229,7 +231,8 @@ resource "aws_ecs_task_definition" "worker" {
       { name = "MONITORS_TABLE", value = var.monitors_table_name },
       { name = "CHECK_RESULTS_TABLE", value = var.check_results_table_name },
       { name = "ALERTS_TOPIC_ARN", value = var.alerts_topic_arn },
-      { name = "AWS_REGION", value = var.aws_region }
+      { name = "AWS_REGION", value = var.aws_region },
+      { name = "RESULT_TTL_DAYS", value = tostring(var.result_ttl_days) }
     ]
     logConfiguration = {
       logDriver = "awslogs"
@@ -261,7 +264,8 @@ resource "aws_ecs_task_definition" "scheduler" {
       { name = "MONITORS_TABLE", value = var.monitors_table_name },
       { name = "CHECK_RESULTS_TABLE", value = var.check_results_table_name },
       { name = "ALERTS_TOPIC_ARN", value = var.alerts_topic_arn },
-      { name = "AWS_REGION", value = var.aws_region }
+      { name = "AWS_REGION", value = var.aws_region },
+      { name = "RESULT_TTL_DAYS", value = tostring(var.result_ttl_days) }
     ]
     logConfiguration = {
       logDriver = "awslogs"
@@ -290,9 +294,9 @@ resource "aws_ecs_service" "api" {
   }
 
   network_configuration {
-    subnets          = var.public_subnet_ids
+    subnets          = var.private_subnet_ids
     security_groups  = [var.api_security_group_id]
-    assign_public_ip = true
+    assign_public_ip = false
   }
 
   load_balancer {
@@ -320,9 +324,9 @@ resource "aws_ecs_service" "worker" {
   }
 
   network_configuration {
-    subnets          = var.public_subnet_ids
+    subnets          = var.private_subnet_ids
     security_groups  = [var.worker_security_group_id]
-    assign_public_ip = true
+    assign_public_ip = false
   }
 }
 
@@ -375,9 +379,9 @@ resource "aws_cloudwatch_event_target" "scheduler" {
     launch_type         = "FARGATE"
 
     network_configuration {
-      subnets          = var.public_subnet_ids
+      subnets          = var.private_subnet_ids
       security_groups  = [var.worker_security_group_id]
-      assign_public_ip = true
+      assign_public_ip = false
     }
   }
 }

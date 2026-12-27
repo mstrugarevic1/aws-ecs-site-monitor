@@ -1,19 +1,27 @@
 # Security Considerations
 
-Implemented or defined controls:
+## Network
 
-- local mode does not require AWS credentials;
-- separate ECS task roles are defined for API, scheduler, and worker;
-- API ingress is intended to come through the ALB security group;
-- scheduler and worker security groups have no inbound application traffic;
-- DynamoDB, SQS, SNS, and CloudWatch use AWS-managed encryption defaults in the prepared Terraform;
-- no static AWS credentials are stored in the repository.
+- The ALB is the only entry point. It accepts port 80 only from the CIDR blocks in `alb_ingress_cidrs`, which has no default.
+- ECS tasks run in private subnets without public IPs. Outbound traffic uses the NAT Gateway, except DynamoDB traffic, which uses a gateway endpoint.
+- API tasks accept traffic only from the ALB security group. Scheduler and worker tasks accept no inbound traffic.
 
-Current limitations:
+## Monitored Targets
 
-- no authentication or authorization is implemented for the API;
-- HTTPS, domain, and ACM certificate are not configured;
-- full SSRF protection is not implemented;
-- AWS deployment and IAM behavior have not been proven by applying the Terraform.
+- Localhost, loopback, link-local, and multicast targets are always rejected.
+- Private addresses are rejected unless `ALLOW_PRIVATE_TARGETS=true`.
+- The API checks the URL when a monitor is saved. The checker also resolves the hostname before each request and checks every returned address.
+- DNS rebinding is still possible. The HTTP client resolves the name again when it connects, so a DNS server can return a public address first and a private one second.
+- Redirects are not followed, and the response body is not downloaded.
 
-Treat the repository as a demo architecture, not a hardened production service.
+## Access and Data
+
+- The API, scheduler, and worker have separate ECS task roles.
+- GitHub Actions uses OIDC. No AWS access keys are stored in the repository.
+- DynamoDB, SQS, and SNS use encryption at rest with AWS-managed keys.
+
+## Current Limitations
+
+- The API has no authentication or authorization. Anyone who can reach the ALB can change monitors.
+- HTTPS, a domain, and an ACM certificate are not configured.
+- The IAM policies have not been tested on AWS.

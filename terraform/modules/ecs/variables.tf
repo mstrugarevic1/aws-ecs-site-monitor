@@ -14,6 +14,10 @@ variable "public_subnet_ids" {
   type = list(string)
 }
 
+variable "private_subnet_ids" {
+  type = list(string)
+}
+
 variable "alb_security_group_id" {
   type = string
 }
@@ -56,6 +60,10 @@ variable "queue_url" {
 
 variable "alerts_topic_arn" {
   type = string
+}
+
+variable "result_ttl_days" {
+  type = number
 }
 
 variable "api_desired_count" {

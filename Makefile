@@ -19,7 +19,7 @@ test:
 	$(BIN)/python -m pytest
 
 run-api:
-	$(BIN)/uvicorn app.api.main:app --reload
+	$(BIN)/python -m uvicorn app.api.main:app
 
 run-scheduler:
 	$(BIN)/python -m app.scheduler.main
@@ -37,7 +37,7 @@ docker-down:
 	docker compose down
 
 terraform-format:
-	terraform -chdir=terraform/environments/dev fmt -recursive
+	terraform fmt -recursive terraform
 
 terraform-validate:
 	terraform -chdir=terraform/environments/dev init -backend=false

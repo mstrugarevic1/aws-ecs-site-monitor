@@ -1,13 +1,14 @@
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from app.api.schemas import ManualCheckResponse, MonitorCreate, MonitorUpdate
 from app.common.config import settings
-from app.domain.models import CheckJob, Monitor
+from app.domain.models import CheckJob, CheckResult, Monitor
 from app.repositories.interfaces import MonitorRepository
 from app.services.http_checker import CheckClient
 from app.services.notifier import NotificationPublisher
@@ -43,7 +44,9 @@ CheckerDep = Annotated[CheckClient, Depends(get_checker)]
 @router.get("/", response_class=HTMLResponse)
 async def dashboard(request: Request, repository: RepositoryDep):
     monitors = await repository.list_monitors()
-    return templates.TemplateResponse(request, "dashboard.html", {"monitors": monitors})
+    return templates.TemplateResponse(
+        request, "dashboard.html", {"monitors": monitors, "today": datetime.now(UTC).date()}
+    )
 
 
 @router.get("/healthz")
@@ -124,8 +127,12 @@ async def request_manual_check(
     return ManualCheckResponse(job_id=job_id, monitor_id=monitor_id, note=note)
 
 
-@router.get("/api/v1/monitors/{monitor_id}/results")
-async def list_results(monitor_id: str, repository: RepositoryDep):
+@router.get("/api/v1/monitors/{monitor_id}/results", response_model=list[CheckResult])
+async def list_results(
+    monitor_id: str,
+    repository: RepositoryDep,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+):
     if await repository.get(monitor_id) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="monitor not found")
-    return await repository.list_results(monitor_id)
+    return await repository.list_results(monitor_id, limit)

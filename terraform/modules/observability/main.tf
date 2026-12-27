@@ -1,3 +1,10 @@
+locals {
+  ecs_services = {
+    api    = var.api_service_name
+    worker = var.worker_service_name
+  }
+}
+
 resource "aws_cloudwatch_metric_alarm" "unhealthy_targets" {
   alarm_name          = "${var.name_prefix}-unhealthy-targets"
   comparison_operator = "GreaterThanThreshold"
@@ -77,7 +84,9 @@ resource "aws_cloudwatch_metric_alarm" "dlq_visible_messages" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "ecs_cpu" {
-  alarm_name          = "${var.name_prefix}-ecs-cpu"
+  for_each = local.ecs_services
+
+  alarm_name          = "${var.name_prefix}-${each.key}-cpu"
   comparison_operator = "GreaterThanThreshold"
   evaluation_periods  = 3
   metric_name         = "CPUUtilization"
@@ -88,11 +97,14 @@ resource "aws_cloudwatch_metric_alarm" "ecs_cpu" {
 
   dimensions = {
     ClusterName = var.cluster_name
+    ServiceName = each.value
   }
 }
 
 resource "aws_cloudwatch_metric_alarm" "ecs_memory" {
-  alarm_name          = "${var.name_prefix}-ecs-memory"
+  for_each = local.ecs_services
+
+  alarm_name          = "${var.name_prefix}-${each.key}-memory"
   comparison_operator = "GreaterThanThreshold"
   evaluation_periods  = 3
   metric_name         = "MemoryUtilization"
@@ -103,6 +115,7 @@ resource "aws_cloudwatch_metric_alarm" "ecs_memory" {
 
   dimensions = {
     ClusterName = var.cluster_name
+    ServiceName = each.value
   }
 }
 
@@ -133,7 +146,7 @@ resource "aws_cloudwatch_dashboard" "this" {
         height = 6
         properties = {
           metrics = [
-            ["AWS/ApplicationELB", "RequestCount", "LoadBalancer", var.alb_name],
+            ["AWS/ApplicationELB", "RequestCount", "LoadBalancer", var.alb_arn_suffix],
             [".", "HTTPCode_ELB_5XX_Count", ".", "."],
             [".", "TargetResponseTime", ".", "."]
           ]
@@ -149,8 +162,10 @@ resource "aws_cloudwatch_dashboard" "this" {
         height = 6
         properties = {
           metrics = [
-            ["AWS/ECS", "CPUUtilization", "ClusterName", var.cluster_name],
-            [".", "MemoryUtilization", ".", "."]
+            ["AWS/ECS", "CPUUtilization", "ClusterName", var.cluster_name, "ServiceName", var.api_service_name],
+            [".", "MemoryUtilization", ".", ".", ".", "."],
+            [".", "CPUUtilization", ".", ".", ".", var.worker_service_name],
+            [".", "MemoryUtilization", ".", ".", ".", "."]
           ]
           region = var.aws_region
           title  = "ECS CPU and memory"

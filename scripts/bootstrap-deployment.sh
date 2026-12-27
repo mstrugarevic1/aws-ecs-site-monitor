@@ -204,7 +204,8 @@ cat >"$tmp_dir/deploy-policy.json" <<EOF
       "Action": [
         "iam:AttachRolePolicy", "iam:CreateRole", "iam:DeleteRole",
         "iam:DeleteRolePolicy", "iam:DetachRolePolicy", "iam:GetRole",
-        "iam:GetRolePolicy", "iam:ListAttachedRolePolicies", "iam:ListRolePolicies",
+        "iam:GetRolePolicy", "iam:ListAttachedRolePolicies",
+        "iam:ListInstanceProfilesForRole", "iam:ListRolePolicies",
         "iam:PutRolePolicy", "iam:TagRole", "iam:UntagRole",
         "iam:UpdateAssumeRolePolicy"
       ],

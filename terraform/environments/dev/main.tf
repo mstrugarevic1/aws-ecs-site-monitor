@@ -1,10 +1,13 @@
 module "networking" {
   source = "../../modules/networking"
 
-  name_prefix         = var.name_prefix
-  vpc_cidr            = var.vpc_cidr
-  public_subnet_cidrs = var.public_subnet_cidrs
-  availability_zones  = var.availability_zones
+  name_prefix          = var.name_prefix
+  vpc_cidr             = var.vpc_cidr
+  public_subnet_cidrs  = var.public_subnet_cidrs
+  private_subnet_cidrs = var.private_subnet_cidrs
+  single_nat_gateway   = var.single_nat_gateway
+  alb_ingress_cidrs    = var.alb_ingress_cidrs
+  availability_zones   = var.availability_zones
 }
 
 module "ecr" {
@@ -16,8 +19,7 @@ module "ecr" {
 module "database" {
   source = "../../modules/database"
 
-  name_prefix     = var.name_prefix
-  result_ttl_days = var.result_ttl_days
+  name_prefix = var.name_prefix
 }
 
 module "messaging" {
@@ -34,6 +36,8 @@ module "ecs" {
   aws_region               = var.aws_region
   image_uri                = var.image_uri
   public_subnet_ids        = module.networking.public_subnet_ids
+  private_subnet_ids       = module.networking.private_subnet_ids
+  result_ttl_days          = var.result_ttl_days
   alb_security_group_id    = module.networking.alb_security_group_id
   api_security_group_id    = module.networking.api_security_group_id
   worker_security_group_id = module.networking.worker_security_group_id
@@ -55,7 +59,6 @@ module "observability" {
   cluster_name            = module.ecs.cluster_name
   api_service_name        = module.ecs.api_service_name
   worker_service_name     = module.ecs.worker_service_name
-  alb_name                = module.ecs.alb_name
   alb_arn_suffix          = module.ecs.alb_arn_suffix
   target_group_arn_suffix = module.ecs.target_group_arn_suffix
   queue_name              = module.messaging.queue_name

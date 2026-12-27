@@ -1,6 +1,7 @@
+from typing import Any
+
 from pydantic import BaseModel, Field, field_validator
 
-from app.domain.models import MonitorStatus
 from app.domain.validation import validate_target_url
 
 
@@ -26,21 +27,17 @@ class MonitorUpdate(BaseModel):
     failure_threshold: int | None = Field(default=None, ge=1, le=10)
     enabled: bool | None = None
 
+    @field_validator("*", mode="before")
+    @classmethod
+    def reject_null(cls, value: Any) -> Any:
+        if value is None:
+            raise ValueError("must not be null")
+        return value
+
     @field_validator("url")
     @classmethod
     def safe_url(cls, value: str | None) -> str | None:
         return validate_target_url(value) if value is not None else value
-
-
-class MonitorResponse(MonitorCreate):
-    monitor_id: str
-    status: MonitorStatus
-    latency_ms: int | None
-    consecutive_failures: int
-    created_at: str
-    updated_at: str
-    last_checked_at: str | None
-    last_success_at: str | None
 
 
 class ManualCheckResponse(BaseModel):

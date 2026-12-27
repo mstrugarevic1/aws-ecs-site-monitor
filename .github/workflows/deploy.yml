@@ -35,14 +35,16 @@ jobs:
       TF_VAR_aws_region: ${{ vars.AWS_REGION }}
       TF_VAR_name_prefix: ${{ vars.NAME_PREFIX }}
       TF_VAR_notification_email: ${{ vars.NOTIFICATION_EMAIL }}
+      TF_VAR_alb_ingress_cidrs: ${{ vars.ALB_INGRESS_CIDRS }}
 
     steps:
       - name: Check deployment variables
         env:
           AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
           AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          ALB_INGRESS_CIDRS: ${{ vars.ALB_INGRESS_CIDRS }}
         run: |
-          for variable in AWS_REGION AWS_ACCOUNT_ID AWS_DEPLOY_ROLE_ARN TF_STATE_BUCKET TF_STATE_KEY TF_LOCK_TABLE NAME_PREFIX; do
+          for variable in AWS_REGION AWS_ACCOUNT_ID AWS_DEPLOY_ROLE_ARN TF_STATE_BUCKET TF_STATE_KEY TF_LOCK_TABLE NAME_PREFIX ALB_INGRESS_CIDRS; do
             test -n "${!variable}" || { echo "Missing GitHub environment variable: $variable" >&2; exit 1; }
           done
 
@@ -71,7 +73,7 @@ jobs:
             -backend-config="region=$AWS_REGION" \
             -backend-config="dynamodb_table=$TF_LOCK_TABLE" \
             -backend-config="encrypt=true"
-          terraform -chdir="$TF_DIR" fmt -check -recursive
+          terraform fmt -check -recursive terraform
           terraform -chdir="$TF_DIR" validate
 
       - name: Create ECR repository
@@ -114,10 +116,10 @@ jobs:
           worker_service=$(terraform -chdir="$TF_DIR" output -raw worker_service_name)
           aws ecs wait services-stable --cluster "$cluster" --services "$api_service" "$worker_service"
 
-      - name: Verify health endpoint
+      - name: Wait for healthy ALB targets
         run: |
-          alb_dns=$(terraform -chdir="$TF_DIR" output -raw alb_dns_name)
-          curl --fail --silent --show-error --retry 10 --retry-delay 15 --retry-all-errors "http://$alb_dns/healthz"
+          target_group_arn=$(terraform -chdir="$TF_DIR" output -raw target_group_arn)
+          aws elbv2 wait target-in-service --target-group-arn "$target_group_arn"
 
       - name: Deployment summary
         run: |
