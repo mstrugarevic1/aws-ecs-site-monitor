@@ -4,6 +4,8 @@ Site Monitor checks websites and HTTP services and records their status and resp
 
 **Status:** This is a learning project. The Terraform code has not been deployed to AWS yet.
 
+[Architecture](#architecture) · [Dashboard](#dashboard) · [Quick Start](#quick-start) · [Configuration](#configuration) · [API](#api) · [Deploy to AWS](#deploy-to-aws) · [Limitations](#limitations) · [Documentation](#documentation)
+
 ## Architecture
 
 ![Site Monitor AWS architecture](docs/images/site-monitor-aws-architecture.png)
@@ -78,9 +80,7 @@ The full API reference is at `/docs` when the application is running.
 2. Set the `ALB_INGRESS_CIDRS` variable in the `aws-dev` GitHub environment.
 3. Run the `Deploy` workflow from `main`.
 
-The NAT Gateway costs money every hour, even when the application is idle. See [Cost and Cleanup](docs/cost-and-cleanup.md).
-
-The [deployment guide](docs/deployment.md) has the commands and details.
+The [deployment guide](docs/deployment.md) has the commands. The NAT Gateway costs money every hour, even when the application is idle.
 
 ## Limitations
 
@@ -88,8 +88,7 @@ The [deployment guide](docs/deployment.md) has the commands and details.
 - There is one NAT Gateway by default, so outbound traffic depends on one Availability Zone.
 - The schedule is the same for all monitors: every five minutes.
 - Local processes do not share data.
-- Checks always use `GET`, without custom headers or a request body.
-- DNS rebinding can bypass the check for private addresses.
+- Checks cannot use custom headers or a request body.
 
 ## Documentation
 
